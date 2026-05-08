@@ -1,65 +1,242 @@
-import Image from "next/image";
+"use client";
+
+import { useState } from "react";
+import styles from "./page.module.css";
 
 export default function Home() {
+  const [activeTab, setActiveTab] = useState(() => {
+    if (typeof window !== "undefined" && window.location.hash === "#generator") {
+      return "generator";
+    }
+    return "extractor";
+  });
+  const [mediaUrl, setMediaUrl] = useState("");
+  const [isProcessingExt, setIsProcessingExt] = useState(false);
+  const [resultExt, setResultExt] = useState(null);
+  const [ideaInput, setIdeaInput] = useState("");
+  const [isProcessingGen, setIsProcessingGen] = useState(false);
+  const [resultGen, setResultGen] = useState(null);
+
+  const handleFileUpload = (e) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+
+    if (file.size > 10 * 1024 * 1024) {
+      alert("File is too large. Please upload a file smaller than 10MB.");
+      return;
+    }
+
+    const reader = new FileReader();
+    reader.onload = async (event) => {
+      const fileData = event.target.result;
+      setIsProcessingExt(true);
+      setResultExt(null);
+
+      try {
+        const response = await fetch("/api/extract", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ fileData, fileMimeType: file.type }),
+        });
+        const data = await response.json();
+        if (!response.ok) throw new Error(data.error || "Failed to process the file.");
+        setResultExt(data);
+      } catch (error) {
+        alert(error.message);
+      } finally {
+        setIsProcessingExt(false);
+      }
+    };
+    reader.onerror = () => alert("Failed to read file.");
+    reader.readAsDataURL(file);
+  };
+
+  const handleUrlSubmit = async (e) => {
+    e.preventDefault();
+    if (!mediaUrl) return;
+
+    setIsProcessingExt(true);
+    setResultExt(null);
+
+    try {
+      const response = await fetch("/api/extract", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ url: mediaUrl }),
+      });
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.error || "Failed to process the URL.");
+      setResultExt(data);
+    } catch (error) {
+      alert(error.message);
+    } finally {
+      setIsProcessingExt(false);
+    }
+  };
+
+  const handleIdeaSubmit = async (e) => {
+    e.preventDefault();
+    if (!ideaInput) return;
+
+    setIsProcessingGen(true);
+    setResultGen(null);
+
+    try {
+      const response = await fetch("/api/generate", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ idea: ideaInput }),
+      });
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.error || "Failed to generate prompts.");
+      setResultGen(data);
+    } catch (error) {
+      alert(error.message);
+    } finally {
+      setIsProcessingGen(false);
+    }
+  };
+
+  const switchTab = (tab) => {
+    setActiveTab(tab);
+    window.location.hash = tab === "generator" ? "generator" : "extractor";
+  };
+
   return (
-    <div className="flex flex-col flex-1 items-center justify-center bg-zinc-50 font-sans dark:bg-black">
-      <main className="flex flex-1 w-full max-w-3xl flex-col items-center justify-between py-32 px-16 bg-white dark:bg-black sm:items-start">
-        <Image
-          className="dark:invert"
-          src="/next.svg"
-          alt="Next.js logo"
-          width={100}
-          height={20}
-          priority
-        />
-        <div className="flex flex-col items-center gap-6 text-center sm:items-start sm:text-left">
-          <h1 className="max-w-xs text-3xl font-semibold leading-10 tracking-tight text-black dark:text-zinc-50">
-            To get started, edit the page.js file.
-          </h1>
-          <p className="max-w-md text-lg leading-8 text-zinc-600 dark:text-zinc-400">
-            Looking for a starting point or more instructions? Head over to{" "}
-            <a
-              href="https://vercel.com/templates?framework=next.js&utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
-            >
-              Templates
-            </a>{" "}
-            or the{" "}
-            <a
-              href="https://nextjs.org/learn?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
-            >
-              Learning
-            </a>{" "}
-            center.
-          </p>
-        </div>
-        <div className="flex flex-col gap-4 text-base font-medium sm:flex-row">
-          <a
-            className="flex h-12 w-full items-center justify-center gap-2 rounded-full bg-foreground px-5 text-background transition-colors hover:bg-[#383838] dark:hover:bg-[#ccc] md:w-[158px]"
-            href="https://vercel.com/new?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
+    <main className={styles.main}>
+      <header className={`${styles.header} animate-fade-in`}>
+        <h1 className={`${styles.title} title-gradient`}>PromptStudio</h1>
+        <p className={styles.subtitle}>
+          The ultimate toolkit for AI artists. Extract prompts from media or generate them from scratch.
+        </p>
+
+        <div className={styles.tabs} role="tablist" aria-label="PromptStudio tools">
+          <button
+            className="primary-btn"
+            onClick={() => switchTab("extractor")}
+            data-active={activeTab === "extractor"}
+            type="button"
           >
-            <Image
-              className="dark:invert"
-              src="/vercel.svg"
-              alt="Vercel logomark"
-              width={16}
-              height={16}
-            />
-            Deploy Now
-          </a>
-          <a
-            className="flex h-12 w-full items-center justify-center rounded-full border border-solid border-black/[.08] px-5 transition-colors hover:border-transparent hover:bg-black/[.04] dark:border-white/[.145] dark:hover:bg-[#1a1a1a] md:w-[158px]"
-            href="https://nextjs.org/docs?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
+            Media Extractor
+          </button>
+          <button
+            className="primary-btn"
+            onClick={() => switchTab("generator")}
+            data-active={activeTab === "generator"}
+            type="button"
           >
-            Documentation
-          </a>
+            Prompt Generator
+          </button>
         </div>
-      </main>
-    </div>
+      </header>
+
+      {activeTab === "extractor" && (
+        <div className={styles.workspace}>
+          <section className={`glass-panel ${styles.panel} animate-fade-in`} style={{ animationDelay: "0.1s" }}>
+            <h2 className={styles.panelTitle}>Input Media</h2>
+
+            <label className={styles.uploadArea} htmlFor="fileUpload">
+              <span className={styles.uploadIcon}>UPLOAD</span>
+              <strong>Drag and drop or click to upload</strong>
+              <span className={styles.helperText}>Supports .jpg, .png, .mp4, .mov up to 10MB.</span>
+              <input
+                type="file"
+                id="fileUpload"
+                className={styles.fileInput}
+                accept="image/*,video/mp4,video/quicktime"
+                onChange={handleFileUpload}
+              />
+            </label>
+
+            <div className={styles.divider}>OR</div>
+
+            <form onSubmit={handleUrlSubmit} className={styles.formStack}>
+              <input
+                type="url"
+                placeholder="Paste image or video URL here"
+                className="input-field"
+                value={mediaUrl}
+                onChange={(e) => setMediaUrl(e.target.value)}
+              />
+              <button type="submit" className="primary-btn" disabled={!mediaUrl || isProcessingExt}>
+                {isProcessingExt ? "Processing..." : "Extract Prompt"}
+              </button>
+            </form>
+          </section>
+
+          <section className={`glass-panel ${styles.panel} animate-fade-in`} style={{ animationDelay: "0.2s" }}>
+            <h2 className={styles.panelTitle}>Extracted Results</h2>
+            <div className={styles.resultBox}>
+              {isProcessingExt ? (
+                <div className={styles.emptyState}>Analyzing media... This may take a moment.</div>
+              ) : resultExt ? (
+                <div>
+                  <strong>Extracted Description:</strong>
+                  <p>{resultExt.extracted}</p>
+                  <hr />
+                  <strong>Generated Variation:</strong>
+                  <p>{resultExt.generated}</p>
+                </div>
+              ) : (
+                <div className={styles.emptyState}>Awaiting input. Results will appear here.</div>
+              )}
+            </div>
+            {resultExt && !isProcessingExt && (
+              <button
+                className="primary-btn"
+                type="button"
+                onClick={() => navigator.clipboard.writeText(resultExt.extracted)}
+              >
+                Copy Base Prompt
+              </button>
+            )}
+          </section>
+        </div>
+      )}
+
+      {activeTab === "generator" && (
+        <div className={styles.workspace}>
+          <section className={`glass-panel ${styles.panel} animate-fade-in`} style={{ animationDelay: "0.1s" }}>
+            <h2 className={styles.panelTitle}>Your Concept</h2>
+            <form onSubmit={handleIdeaSubmit} className={styles.formStack}>
+              <textarea
+                placeholder="Describe your idea, for example: A futuristic city at night."
+                className={`input-field ${styles.textarea}`}
+                value={ideaInput}
+                onChange={(e) => setIdeaInput(e.target.value)}
+              />
+              <button type="submit" className="primary-btn" disabled={!ideaInput || isProcessingGen}>
+                {isProcessingGen ? "Generating..." : "Generate Prompts"}
+              </button>
+            </form>
+          </section>
+
+          <section className={`glass-panel ${styles.panel} animate-fade-in`} style={{ animationDelay: "0.2s" }}>
+            <h2 className={styles.panelTitle}>Generated Masterpieces</h2>
+            <div className={styles.resultBox}>
+              {isProcessingGen ? (
+                <div className={styles.emptyState}>Crafting prompts and gathering inspiration.</div>
+              ) : resultGen && resultGen.length > 0 ? (
+                <div className={styles.promptList}>
+                  {resultGen.map((prompt, idx) => (
+                    <article key={prompt} className={styles.promptItem}>
+                      <div className={styles.promptHeader}>
+                        <strong>Option {idx + 1}</strong>
+                        <button type="button" onClick={() => navigator.clipboard.writeText(prompt)}>
+                          Copy
+                        </button>
+                      </div>
+                      <p>{prompt}</p>
+                    </article>
+                  ))}
+                </div>
+              ) : (
+                <div className={styles.emptyState}>Type an idea to generate 3 professional-grade prompts.</div>
+              )}
+            </div>
+          </section>
+        </div>
+      )}
+    </main>
   );
 }
